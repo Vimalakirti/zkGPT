@@ -60,7 +60,7 @@ public:
     
     layeredCircuit C;
     vector<vector<F>> val;        // the output of each gate
-    F getCirValue(u8 layer_id, const vector<u32> &ori, u32 u);
+    F getCirValue(u32 layer_id, const vector<u32> &ori, u32 u);
     u64 proof_size;
     vector<G> gens;
     Commit_return cc;
@@ -86,7 +86,11 @@ private:
 
     
     u8 round;          // step within a sumcheck
-    u8 sumcheck_id;    // the level
+    // sumcheck_id widened from u8 to u32: with the final LayerNorm added
+    // after the 12 transformer blocks the circuit has 256 layers, which
+    // caused u8 wrap-around on the initial `sumcheck_id = C.size` and
+    // corrupted r_u/r_v indexing.
+    u32 sumcheck_id;    // the level
 
     friend neuralNetwork;
 };

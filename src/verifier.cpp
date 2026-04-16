@@ -96,7 +96,7 @@ void pred2_worker(const vector<binGate> &beg, vector<F>& bin_value,vector<F>& be
     }
 }
 
-void verifier::predicatePhase1(u8 layer_id) 
+void verifier::predicatePhase1(u32 layer_id)
 {    
     auto &cur_layer = C.circuit[layer_id];
     uni_value[0].clear();
@@ -141,7 +141,7 @@ void verifier::predicatePhase1(u8 layer_id)
     bin_value[0] = bin_value[1] = bin_value[2] = F_ZERO;
 }
 
-void verifier::predicatePhase2(u8 layer_id) 
+void verifier::predicatePhase2(u32 layer_id)
 {
     uni_value[0] = uni_value[0] * beta_v[0];
     uni_value[1] = uni_value[1] * beta_v[0];

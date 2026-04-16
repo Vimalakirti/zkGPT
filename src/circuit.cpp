@@ -91,7 +91,7 @@ void layeredCircuit::initSubset()
     }
 }
 
-void layeredCircuit::init(u8 q_bit_size, u8 _layer_sz) 
+void layeredCircuit::init(u8 q_bit_size, u32 _layer_sz)
 {
     size = _layer_sz;
     circuit.resize(size);

@@ -23,7 +23,7 @@ int main(int argc, char **argv)
     initPairing(mcl::BN254);
     
     // range prover
-    range_prover range_prover(12, 12, 64, 768, 2304, 30, 32, 1); // 12 layer, 12 head, 64 channel, 768 head dim, 2304 linear dim, 30 seq len, 32 threads
+    range_prover range_prover(12, 12, 64, 768, 2304, 4, 32, 1); // 12 layer, 12 head, 64 channel, 768 head dim, 2304 linear dim, 4 seq len, 32 threads
     range_prover.init();
     range_prover.build();
     double range_prover_time = range_prover.prove();

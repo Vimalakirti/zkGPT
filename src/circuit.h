@@ -30,8 +30,8 @@ struct binGate
         g(_g), u(_u), v(_v), sc(_sc), l(_l) 
         {
     }
-    [[nodiscard]] u8 getLayerIdU(u8 layer_id) const { return !l ? 0 : layer_id - 1; }
-    [[nodiscard]] u8 getLayerIdV(u8 layer_id) const { return !(l & 1) ? 0 : layer_id - 1; }
+    [[nodiscard]] u32 getLayerIdU(u32 layer_id) const { return !l ? 0 : layer_id - 1; }
+    [[nodiscard]] u32 getLayerIdV(u32 layer_id) const { return !(l & 1) ? 0 : layer_id - 1; }
 };
 
 enum class layerType {
@@ -84,8 +84,12 @@ public:
 class layeredCircuit {
 public:
 	vector<layer> circuit;
-    u8 size;
-    void init(u8 q_bit_size, u8 _layer_sz);
+    // NOTE: `size` was originally `u8`, which silently wrapped once the
+    // circuit grew past 255 layers (e.g. after adding the final LayerNorm
+    // needed for ln_f).  Widened to `u32` — call sites already treat it
+    // as a loop bound via int/i8 promotion.
+    u32 size;
+    void init(u8 q_bit_size, u32 _layer_sz);
 	void initSubset();
 };
 

@@ -9,8 +9,13 @@ using std::unique_ptr;
 const int MAXL=24;  
 
 class neuralNetwork;
+// NonLinear: aggregated softmax/LN/GELU inside the 12 transformer blocks (legacy coarse type)
+// ScaleBack: per-element re-quantization remainder check after each int matmul (skipped by the
+//            original zkGPT prover; required by any faithful int-quantized GPT-2 proof).
+// FinalLayerNorm: the ln_f layer that sits after the last transformer block (missing from the
+//            original zkGPT circuit; present in zk-torch-2/src/dag/gpt2.rs as the last op).
 enum class NonlinearOpType {
-    Attention, LayerNorm, GELU, NonLinear
+    Attention, LayerNorm, GELU, NonLinear, ScaleBack, FinalLayerNorm
 };
 
 inline int next_power_of_two_exp(int n) {

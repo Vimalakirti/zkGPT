@@ -106,7 +106,11 @@ void neuralNetwork::initParam(prover &pr,int depth)
     }
     total_in_size = pos;
     vector<string> layers={"l1","l2","l3","fcon","round","MHA_QK","softmax*V","softmax*v","soft_end","fcon2","round2","l1","l2","l3","fcon3","round","gelu1","g2","g3","fcon4","round"};
-    SIZE=1+layers.size()*depth ;         //TODO here is very important to avoid strange memory errors
+    // +3 reserves circuit layers for the final LayerNorm (ln_f) that is applied after the
+    //  last transformer block (three ln_checker sub-layers).  The original zkGPT circuit
+    //  stopped at block 12 and never materialised ln_f; zk-torch-2/src/dag/gpt2.rs emits
+    //  it as the terminal op, so we mirror that here.
+    SIZE=1+layers.size()*depth + 3;      //TODO here is very important to avoid strange memory errors
 }
 void neuralNetwork::merge_layer(prover &pr,i64 layer_id)
 {
@@ -360,7 +364,39 @@ void neuralNetwork::create(prover &pr, bool merge)
             gelu_checker_layer3(pr.C.circuit[layer_id], layer_id,pr.fc_real_col[i],-8,48, -8,217,-8, 252,-8, 615,ex,cx,ey,cy);
         }
     }
-   
+
+    // --------------------------------------------------------------
+    // Final LayerNorm (ln_f).
+    //
+    // The original zkGPT create() loop ends immediately after the
+    // 12th transformer block's FFN-down round, skipping the ln_f op
+    // that GPT-2 applies before the LM head.  zk-torch-2 models this
+    // explicitly (see src/dag/gpt2.rs, post-block ln_f node), so we
+    // materialise it here with the same 3 ln_checker sub-layers used
+    // inside the blocks.
+    //
+    // State at this point in the loop:
+    //   * q_offset was updated by the final roundLayer to point at
+    //     the last block's rounded activation (shape len x attn_dim).
+    //   * channel_in / channel_out reflect the last FC (FFN down),
+    //     so channel_in == linear_dim.  We must set channel_in ==
+    //     attn_dim because the LN normalises across the hidden dim.
+    //   * val[0] already contains the rounded output starting at
+    //     q_offset, so no extra witness copy is required.
+    // --------------------------------------------------------------
+    {
+        channel_in = attn_dim;
+        channel_out = attn_dim;   // read_layer_norm uses channel_out to size the weight block
+        read_layer_norm(0);       // reuse ln_id 0 slot; loop has already consumed those params
+        int final_ln_elems = len * channel_in;
+        bool * final_sparsity = new bool[final_ln_elems];
+        memset(final_sparsity, 1, sizeof(bool) * final_ln_elems);
+        int final_real_cn_in = attn_dim;   // unpadded normalisation dim
+        ln_checker_layer1(pr.C.circuit[layer_id], layer_id, 0, input_e, input_c, final_real_cn_in, final_sparsity);
+        ln_checker_layer2(pr.C.circuit[layer_id], layer_id, 0, input_e, input_c, final_sparsity);
+        ln_checker_layer3(pr.C.circuit[layer_id], layer_id, 0, input_e, input_c, final_real_cn_in, final_sparsity);
+    }
+
     if(merge)
     {
         merge_layer(pr,layer_id);

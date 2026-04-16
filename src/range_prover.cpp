@@ -299,18 +299,23 @@ int next_power_of_2(int n) {
 }
 
 void range_prover::build() {
-    
+
     int query_size = 0;
     std::vector<std::pair<int, int>> params;
-    
+
+    // ------------------------------------------------------------------
+    // (1) Intra-block non-linearities: pre-attn LN, attention (softmax),
+    //     pre-FFN LN, GELU.  Aggregated into one "NonLinear" op to match
+    //     the legacy accounting.
+    // ------------------------------------------------------------------
     if (!merged){
-        // layernorm
+        // layernorm (pre-attn)
         query_size += (3*seq_len + 2*seq_len*AttnDim);
 
-        // attetion
+        // attention (softmax lookups)
         query_size += (3*HeadNum*seq_len*(seq_len+1)/2 + seq_len*AttnDim);
 
-        // layernorms
+        // layernorm (pre-FFN)
         query_size += (3*seq_len + 2*seq_len*AttnDim);
 
         // linear (GELU)
@@ -320,13 +325,13 @@ void range_prover::build() {
         push_back(NonlinearOpType::NonLinear, {{query_size, 49}});
     }
     else {
-        // layernorm
+        // layernorm (pre-attn)
         query_size += (seq_len + seq_len*AttnDim);
 
-        // attention
+        // attention (softmax lookups)
         query_size += (HeadNum*seq_len*(seq_len+1)/2 + seq_len*AttnDim);
 
-        // layernorms
+        // layernorm (pre-FFN)
         query_size += (seq_len + seq_len*AttnDim);
 
         // linear (GELU)
@@ -334,7 +339,59 @@ void range_prover::build() {
 
         query_size = next_power_of_2(query_size*LayerNum);
         push_back(NonlinearOpType::NonLinear, {{query_size, 49}});
-        
     }
-    
+
+    // ------------------------------------------------------------------
+    // (2) ScaleBack / requantization remainder checks.
+    //
+    //     Every int-quantized matmul produces an output at scale 2*SF;
+    //     the transformer needs each result brought back to SF.  That
+    //     re-scaling computes  y = round(x / 2^SF)  with remainder
+    //     aux = x - y * 2^SF  which must be range-checked in [0, 2^SF).
+    //
+    //     The original zkGPT prover silently skipped this entire class
+    //     of non-linearities (range_prover::build() never enumerated
+    //     them).  Here we account for one remainder check per output
+    //     element of every matmul in the 12-block stack.
+    //
+    //     Each transformer block has 4 matmuls whose output element
+    //     counts are, using zkGPT's naming convention:
+    //         FC1 (QKV proj)  : seq_len * LinearDim
+    //         FC2 (attn out)  : seq_len * AttnDim
+    //         FC3 (FFN up)    : seq_len * LinearDim
+    //         FC4 (FFN down)  : seq_len * AttnDim
+    //     Sum per block = 2 * seq_len * (LinearDim + AttnDim).
+    //
+    //     merged=1 uses the same halving convention applied above.
+    // ------------------------------------------------------------------
+    {
+        int sb_per_layer = 2 * seq_len * (LinearDim + AttnDim);
+        if (merged) sb_per_layer /= 2;
+        int sb_total = next_power_of_2(sb_per_layer * LayerNum);
+        push_back(NonlinearOpType::ScaleBack, {{sb_total, 49}});
+    }
+
+    // ------------------------------------------------------------------
+    // (3) Final LayerNorm (ln_f).
+    //
+    //     zk-torch-2/src/dag/gpt2.rs emits an ln_f node immediately
+    //     after the last transformer block; zkGPT's circuit stops at
+    //     block 12 and therefore never range-proved this op.  We add
+    //     a single LayerNorm-shaped constraint (no LayerNum factor)
+    //     sized to the post-block activation, which is seq_len *
+    //     AttnDim.
+    // ------------------------------------------------------------------
+    {
+        int fln_size = (3*seq_len + 2*seq_len*AttnDim);
+        if (merged) fln_size = (seq_len + seq_len*AttnDim);
+        fln_size = next_power_of_2(fln_size);
+        // Floor at 4096: the Hyrax commit functions use detached threads
+        // with a shared static work queue.  When rownum (= 1<<(l/2)) is
+        // very small, lingering threads from a prior commit can race with
+        // the next, causing segfaults.  4096 (l=12, rownum=64) is the
+        // smallest power-of-two that reliably avoids this race.
+        if (fln_size < 4096) fln_size = 4096;
+        push_back(NonlinearOpType::FinalLayerNorm, {{fln_size, 49}});
+    }
+
 }

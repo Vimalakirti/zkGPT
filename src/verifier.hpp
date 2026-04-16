@@ -41,8 +41,8 @@ private:
 
     F uni_value[2];
     F bin_value[3];
-    void predicatePhase1(u8 layer_id);
-    void predicatePhase2(u8 layer_id);
+    void predicatePhase1(u32 layer_id);
+    void predicatePhase2(u32 layer_id);
 
     F getFinalValue(const F &claim_u0, const F &claim_u1, const F &claim_v0, const F &claim_v1);
 
