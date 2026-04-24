@@ -135,7 +135,8 @@ protected:
     int ln_aux_start;
     int softmax_aux_start;
     int len;
-    int table[655360];
+    static const int EXP_TABLE_SIZE = 2097152; // 2M entries, enough for seq_len up to 64+
+    std::vector<int> table;
    
     int positive_check;
     int exp_check;

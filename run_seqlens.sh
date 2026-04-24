@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run zkGPT proving for seq_len = 30..64 and sum total prover times.
+# Run zkGPT proving for seq_len = 17..32 and sum total prover times.
 # Uses the zkgpt-fixes branch code.
 
 set -e
@@ -16,7 +16,7 @@ SRC_MAIN="src/main_demo_llm.cpp"
 TOTAL_PROVER=0
 MAX_RETRIES=3
 
-for SEQ in $(seq 30 64); do
+for SEQ in $(seq 17 32); do
     echo "============================================"
     echo "  seq_len = ${SEQ}"
     echo "============================================"
@@ -57,7 +57,7 @@ echo ""
 echo "============================================"
 echo "  SUMMARY"
 echo "============================================"
-echo "  Sum of prover times (seq_len 30..64): ${TOTAL_PROVER}s"
+echo "  Sum of prover times (seq_len 17..32): ${TOTAL_PROVER}s"
 echo "============================================"
 
 # Restore seq_len=4 (the default on zkgpt-fixes)

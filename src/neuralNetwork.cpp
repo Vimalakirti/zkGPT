@@ -1098,8 +1098,9 @@ void neuralNetwork::multi_head_matrix_QK(layer &circuit, i64 &layer_id)
 
 void neuralNetwork::compute_e_table()
 {
+    table.resize(EXP_TABLE_SIZE);
     double St=pow(2,-9),Se=pow(2,-20);
-    for(int i=0;i<655360;i++)
+    for(int i=0;i<EXP_TABLE_SIZE;i++)
     {
         int t=round(exp(-St*i)/Se);
         table[i]=max(t,1);  //TODO: avoid sum_Ei=0, occasionally happens
@@ -1163,10 +1164,11 @@ void neuralNetwork::softmax_layer_1(layer &circuit, i64 &layer_id,float SQ,float
                 
                 ll tj=round(c1*pow(2,e1+eprime+1)*pj_/pow(2,eprime+1));
                 val[0][t_off]=tj;
-                assert(tj>=0 && tj<655360);  //TODO change to 65536
-                val[0][E_off]=table[tj];
+                assert(tj>=0);
+                int E_val = (tj < EXP_TABLE_SIZE) ? table[tj] : 1; // exp(-St*tj)≈0 for large tj
+                val[0][E_off]=E_val;
                 val[0][dt2_off]=Fr(c1*(1<<(e1+eprime+1))*pj_+(1<<eprime)-tj*(1<<(eprime+1)))*Fr(-c1*(1<<(e1+eprime+1))*pj_+(1<<eprime)+tj*(1<<(eprime+1)));
-                val[0][sum_E_offset]+=table[tj];
+                val[0][sum_E_offset]+=E_val;
                 ++T;
             }
         }
